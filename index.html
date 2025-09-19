@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Boolean Algebra Truth Table</title>
+<style>
+    body { font-family: Arial, sans-serif; margin: 2em; }
+    h1 { margin-bottom: 0.5em; }
+    input { padding: 5px; width: 300px; }
+    button { padding: 6px 12px; margin-left: 10px; }
+    table { border-collapse: collapse; margin-top: 20px; }
+    th, td { border: 1px solid #444; padding: 6px 10px; text-align: center; }
+    th { background: #eee; }
+</style>
+</head>
+<body>
+    <h1>Boolean Algebra Truth Table Generator</h1>
+    <input id="exprInput" type="text" placeholder="Enter expression, e.g. AB+(BC)'" />
+    <button onclick="generateTable()">Generate</button>
+
+    <div id="tableContainer"></div>
+
+<script>
+function findAndReplace(expression, term, newTerm) {
+    while (expression.includes(term)) {
+        expression = expression.replace(term, newTerm);
+    }
+    return expression;
+}
+
+function calculateExpression(expression, variableStates) {
+    // Handle parentheses recursively
+    while (expression.includes("(")) {
+        let start = expression.indexOf("(");
+        let depth = 1;
+        let end = start;
+        while (depth > 0) {
+            end++;
+            if (expression[end] === "(") depth++;
+            if (expression[end] === ")") depth--;
+        }
+        let raw = expression.slice(start, end + 1);
+        let solved = calculateExpression(raw.slice(1, -1), variableStates).toString();
+        expression = expression.replace(raw, solved);
+    }
+
+    // Replace variables with values
+    let resolved = "";
+    for (let ch of expression) {
+        if (variableStates.hasOwnProperty(ch)) {
+            resolved += variableStates[ch];
+        } else {
+            resolved += ch;
+        }
+    }
+
+    // Handle NOT (')
+    let inverted = "";
+    let invertNext = false;
+    for (let i = resolved.length - 1; i >= 0; i--) {
+        let ch = resolved[i];
+        if (ch === "'") {
+            invertNext = true;
+        } else {
+            if ((ch === "0" || ch === "1") && invertNext) {
+                inverted = (ch === "0" ? "1" : "0") + inverted;
+            } else {
+                inverted = ch + inverted;
+            }
+            invertNext = false;
+        }
+    }
+
+    // Reduce using Boolean algebra rules
+    let out = inverted;
+    out = findAndReplace(out, "00", "0");
+    out = findAndReplace(out, "01", "0");
+    out = findAndReplace(out, "10", "0");
+    out = findAndReplace(out, "11", "1");
+    out = findAndReplace(out, "0+0", "0");
+    out = findAndReplace(out, "1+1", "1");
+    out = findAndReplace(out, "0+1", "1");
+    out = findAndReplace(out, "1+0", "1");
+    out = findAndReplace(out, "0^0", "0");
+    out = findAndReplace(out, "1^0", "1");
+    out = findAndReplace(out, "0^1", "1");
+    out = findAndReplace(out, "1^1", "0");
+
+    return parseInt(out);
+}
+
+function generateTable() {
+    let expr = document.getElementById("exprInput").value.replace(/\s+/g, "");
+    if (!expr) return;
+
+    // Extract unique variables (A–Z)
+    let vars = [...new Set(expr.replace(/[^A-Z]/g, "").split(""))].sort();
+
+    let html = "<table><tr>";
+    for (let v of vars) html += `<th>${v}</th>`;
+    html += `<th>${expr}</th></tr>`;
+
+    let rows = Math.pow(2, vars.length);
+    for (let i = 0; i < rows; i++) {
+        let state = {};
+        for (let j = 0; j < vars.length; j++) {
+            state[vars[j]] = (i >> (vars.length - j - 1)) & 1;
+        }
+        let result = calculateExpression(expr, state);
+        html += "<tr>";
+        for (let v of vars) html += `<td>${state[v]}</td>`;
+        html += `<td>${result}</td></tr>`;
+    }
+    html += "</table>";
+
+    document.getElementById("tableContainer").innerHTML = html;
+}
+</script>
+</body>
+</html>
